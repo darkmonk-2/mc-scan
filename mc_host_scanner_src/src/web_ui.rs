@@ -322,8 +322,61 @@ fn handle_client(mut stream: TcpStream, state: SharedState) -> Result<(), String
             });
             send_response(&mut stream, 200, "application/json; charset=utf-8", br#"{"ok":true}"#)
         }
+        ("POST", "/api/prism/join") => {
+            let Ok(req) = parse_json(&body_str) else {
+                return send_response(&mut stream, 400, "application/json; charset=utf-8", br#"{"error":"invalid json"}"#);
+            };
+            let Some(address) = req.get("address").and_then(JsonValue::as_str) else {
+                return send_response(&mut stream, 400, "application/json; charset=utf-8", br#"{"error":"missing address"}"#);
+            };
+            let protocol = req.get("protocol").and_then(JsonValue::as_i64).unwrap_or(0);
+            match write_prism_switch_files(address, protocol) {
+                Ok(dir) => {
+                    state.log(format!(
+                        "[prism] Отправлено в 26.2 Fabric: {address} (protocol={protocol}) -> {dir}"
+                    ));
+                    send_response(&mut stream, 200, "application/json; charset=utf-8", br#"{"ok":true}"#)
+                }
+                Err(e) => {
+                    state.log(format!("[prism] Ошибка: {e}"));
+                    let msg = format!("{{\"error\":{}}}", json_escape(&e));
+                    send_response(&mut stream, 500, "application/json; charset=utf-8", msg.as_bytes())
+                }
+            }
+        }
         _ => send_response(&mut stream, 404, "text/plain; charset=utf-8", b"not found"),
     }
+}
+
+fn write_prism_switch_files(address: &str, protocol: i64) -> Result<String, String> {
+    let trimmed = address.trim();
+    if trimmed.is_empty() || trimmed.contains(['\r', '\n', '\0']) {
+        return Err("invalid server address".to_string());
+    }
+    let appdata = std::env::var("APPDATA")
+        .map_err(|_| "APPDATA env var not set".to_string())?;
+    let bridge_dir = std::path::PathBuf::from(appdata)
+        .join("PrismLauncher")
+        .join("instances")
+        .join("26.2 Fabric")
+        .join("minecraft")
+        .join("config")
+        .join("neoforge-bridge");
+    std::fs::create_dir_all(&bridge_dir)
+        .map_err(|e| format!("failed to create {}: {e}", bridge_dir.display()))?;
+
+    if (4..=1000).contains(&protocol) {
+        let ver_path = bridge_dir.join("target_version.txt");
+        let content = format!("{trimmed}|{protocol}\n");
+        std::fs::write(&ver_path, content)
+            .map_err(|e| format!("failed to write target_version.txt: {e}"))?;
+        // Give mod-spoofer's tick loop a moment to switch ViaFabricPlus before neoforge-bridge connects.
+        thread::sleep(Duration::from_millis(200));
+    }
+    let next_path = bridge_dir.join("next_server.txt");
+    std::fs::write(&next_path, format!("{trimmed}\n"))
+        .map_err(|e| format!("failed to write next_server.txt: {e}"))?;
+    Ok(bridge_dir.display().to_string())
 }
 
 fn check_single_server_bot(state: &SharedState, address: &str, bot_secs: u64) {
@@ -1036,6 +1089,11 @@ async function runSingleBot(address) {
   await fetch('/api/bot/check', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({address, bot_seconds: secs}) });
 }
 
+async function joinInPrism(address, protocol) {
+  await fetch('/api/prism/join', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({address, protocol}) });
+  poll();
+}
+
 async function poll() {
   const res = await fetch('/api/status');
   const st = await res.json();
@@ -1148,11 +1206,20 @@ function renderTable() {
     }
 
     addCell(r.motd || '—');
+    const actWrap = document.createElement('div');
+    actWrap.style.cssText = 'display:flex;gap:4px;flex-wrap:nowrap;';
     const actBtn = document.createElement('button');
     actBtn.className = 'btn-ghost btn-xs';
     actBtn.textContent = 'Бот';
     actBtn.onclick = () => runSingleBot(r.address);
-    addCell(actBtn);
+    const joinBtn = document.createElement('button');
+    joinBtn.className = 'btn-primary btn-xs';
+    joinBtn.textContent = 'Войти';
+    joinBtn.title = 'Переключить ViaFabricPlus на нужный protocol и войти в Prism 26.2 Fabric';
+    joinBtn.onclick = () => joinInPrism(r.hostname || r.address, r.protocol || 0);
+    actWrap.appendChild(actBtn);
+    actWrap.appendChild(joinBtn);
+    addCell(actWrap);
     tb.appendChild(tr);
   }
 }
