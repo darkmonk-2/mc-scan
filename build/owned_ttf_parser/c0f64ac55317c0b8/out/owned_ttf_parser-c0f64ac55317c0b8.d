@@ -1,0 +1,10 @@
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\owned_ttf_parser/c0f64ac55317c0b8\out\owned_ttf_parser-c0f64ac55317c0b8.d: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\convert.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\owned.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\preparse.rs
+
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\owned_ttf_parser/c0f64ac55317c0b8\out\libowned_ttf_parser-c0f64ac55317c0b8.rlib: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\convert.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\owned.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\preparse.rs
+
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\owned_ttf_parser/c0f64ac55317c0b8\out\libowned_ttf_parser-c0f64ac55317c0b8.rmeta: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\convert.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\owned.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\preparse.rs
+
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\lib.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\convert.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\owned.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\owned_ttf_parser-0.25.3\src\preparse.rs:

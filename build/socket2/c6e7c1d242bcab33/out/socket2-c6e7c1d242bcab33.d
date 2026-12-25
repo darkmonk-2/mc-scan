@@ -1,0 +1,11 @@
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\socket2/c6e7c1d242bcab33\out\socket2-c6e7c1d242bcab33.d: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sockaddr.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\socket.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sockref.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sys\windows.rs
+
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\socket2/c6e7c1d242bcab33\out\libsocket2-c6e7c1d242bcab33.rlib: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sockaddr.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\socket.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sockref.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sys\windows.rs
+
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\socket2/c6e7c1d242bcab33\out\libsocket2-c6e7c1d242bcab33.rmeta: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sockaddr.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\socket.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sockref.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sys\windows.rs
+
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\lib.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sockaddr.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\socket.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sockref.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\socket2-0.6.7\src\sys\windows.rs:

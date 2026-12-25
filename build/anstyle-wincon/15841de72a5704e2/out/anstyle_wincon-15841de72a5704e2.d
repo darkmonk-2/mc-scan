@@ -1,0 +1,10 @@
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\anstyle-wincon/15841de72a5704e2\out\anstyle_wincon-15841de72a5704e2.d: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\ansi.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\stream.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\windows.rs
+
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\anstyle-wincon/15841de72a5704e2\out\libanstyle_wincon-15841de72a5704e2.rlib: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\ansi.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\stream.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\windows.rs
+
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\anstyle-wincon/15841de72a5704e2\out\libanstyle_wincon-15841de72a5704e2.rmeta: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\ansi.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\stream.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\windows.rs
+
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\lib.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\ansi.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\stream.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\anstyle-wincon-3.0.12\src\windows.rs:

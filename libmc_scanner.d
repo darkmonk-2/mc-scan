@@ -1,0 +1,1 @@
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\libmc_scanner.rlib: C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\src\lib.rs C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\src\prism.rs

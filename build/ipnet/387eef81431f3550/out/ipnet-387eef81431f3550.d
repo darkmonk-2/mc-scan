@@ -1,0 +1,11 @@
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\ipnet/387eef81431f3550\out\ipnet-387eef81431f3550.d: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\ipext.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\ipnet.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\mask.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\parser.rs
+
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\ipnet/387eef81431f3550\out\libipnet-387eef81431f3550.rlib: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\ipext.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\ipnet.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\mask.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\parser.rs
+
+C:\Users\user\Downloads\XV_ANTIGRAVITY\mc_scanner_rs\target\release\build\ipnet/387eef81431f3550\out\libipnet-387eef81431f3550.rmeta: C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\lib.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\ipext.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\ipnet.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\mask.rs C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\parser.rs
+
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\lib.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\ipext.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\ipnet.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\mask.rs:
+C:\Users\user\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\ipnet-2.12.3\src\parser.rs:
