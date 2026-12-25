@@ -344,8 +344,87 @@ fn handle_client(mut stream: TcpStream, state: SharedState) -> Result<(), String
                 }
             }
         }
+        ("POST", "/api/prism/queue") => {
+            let count = {
+                let Ok(list) = state.results.lock() else {
+                    return send_response(&mut stream, 500, "application/json; charset=utf-8", br#"{"error":"lock"}"#);
+                };
+                match write_prism_queue(&list) {
+                    Ok(n) => n,
+                    Err(e) => {
+                        let msg = format!("{{\"error\":{}}}", json_escape(&e));
+                        return send_response(&mut stream, 500, "application/json; charset=utf-8", msg.as_bytes());
+                    }
+                }
+            };
+            state.log(format!(
+                "[prism-bot] Добавлено {count} серверов в config/mod-spoofer/queue.txt (проверка внутри MC в фоне с модами)"
+            ));
+            let resp = format!("{{\"ok\":true,\"queued\":{count}}}");
+            send_response(&mut stream, 200, "application/json; charset=utf-8", resp.as_bytes())
+        }
+        ("GET", "/api/prism/results") => {
+            let out = read_prism_bot_results();
+            send_response(&mut stream, 200, "application/json; charset=utf-8", out.as_bytes())
+        }
         _ => send_response(&mut stream, 404, "text/plain; charset=utf-8", b"not found"),
     }
+}
+
+fn mod_spoofer_dir() -> Result<std::path::PathBuf, String> {
+    let appdata = std::env::var("APPDATA")
+        .map_err(|_| "APPDATA env var not set".to_string())?;
+    Ok(std::path::PathBuf::from(appdata)
+        .join("PrismLauncher")
+        .join("instances")
+        .join("26.2 Fabric")
+        .join("minecraft")
+        .join("config")
+        .join("mod-spoofer"))
+}
+
+fn write_prism_queue(list: &[FoundServer]) -> Result<usize, String> {
+    let dir = mod_spoofer_dir()?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| format!("failed to create {}: {e}", dir.display()))?;
+    let mut lines = Vec::with_capacity(list.len());
+    for s in list {
+        let host = if !s.hostname.is_empty() {
+            &s.hostname
+        } else {
+            &s.address
+        };
+        if (4..=1000).contains(&s.protocol) {
+            lines.push(format!("{host}|{}", s.protocol));
+        } else {
+            lines.push(host.to_string());
+        }
+    }
+    let path = dir.join("queue.txt");
+    let body = if lines.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", lines.join("\n"))
+    };
+    std::fs::write(&path, body)
+        .map_err(|e| format!("failed to write queue.txt: {e}"))?;
+    Ok(lines.len())
+}
+
+fn read_prism_bot_results() -> String {
+    let Ok(dir) = mod_spoofer_dir() else {
+        return "[]".to_string();
+    };
+    let path = dir.join("bot_results.jsonl");
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return "[]".to_string();
+    };
+    let items: Vec<&str> = raw
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.starts_with('{') && l.ends_with('}'))
+        .collect();
+    format!("[{}]", items.join(","))
 }
 
 fn write_prism_switch_files(address: &str, protocol: i64) -> Result<String, String> {
@@ -931,6 +1010,7 @@ const INDEX_HTML: &str = r##"<!DOCTYPE html>
         <button class="btn-stop" onclick="stopScan()">■ Стоп</button>
       </div>
       <div class="btns" style="margin-top:8px;">
+        <button class="btn-ghost" style="flex:1" onclick="queuePrism()">В очередь MC</button>
         <button class="btn-ghost" style="flex:1" onclick="location='/api/export/json'">JSON</button>
         <button class="btn-ghost" style="flex:1" onclick="location='/api/export/csv'">CSV</button>
       </div>
@@ -1094,10 +1174,26 @@ async function joinInPrism(address, protocol) {
   poll();
 }
 
+async function queuePrism() {
+  const res = await fetch('/api/prism/queue', { method: 'POST' });
+  const data = await res.json();
+  if (data.queued !== undefined) poll();
+}
+
 async function poll() {
   const res = await fetch('/api/status');
   const st = await res.json();
   rows = st.results || [];
+  try {
+    const pr = await fetch('/api/prism/results');
+    const pitems = await pr.json();
+    const byAddr = new Map();
+    for (const it of pitems) byAddr.set((it.address || '').toLowerCase(), it);
+    for (const r of rows) {
+      const m = byAddr.get((r.hostname || '').toLowerCase()) || byAddr.get((r.address || '').toLowerCase());
+      if (m) r.bot = m;
+    }
+  } catch (e) {}
   const pct = st.phase === 'bot_checking'
     ? (st.bot_total ? Math.round(st.bot_done * 100 / st.bot_total) : 0)
     : (st.total ? Math.round(st.scanned * 100 / st.total) : 0);
