@@ -1,0 +1,10 @@
+[package]
+name = "mc_host_scanner"
+version = "0.1.0"
+edition = "2021"
+description = "Minecraft hosting ASN/CIDR/hostname scanner with SLP ping and SRV lookup"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = "symbols"

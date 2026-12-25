@@ -1,0 +1,306 @@
+{
+  "schema_version": 1,
+  "notes": "Direct ASNs are queried live via RIPEstat announced-prefixes. Proxy/hostname hosts do not operate standalone ASNs or route by Minecraft handshake hostname; scan them with --provider <id> --subdomains <wordlist> or --host-list <file>.",
+  "providers": [
+    {
+      "id": "falix",
+      "name": "FalixNodes",
+      "mode": "direct_asn",
+      "asns": ["AS209018"],
+      "cidrs": [],
+      "suffixes": ["falix.gg", "falixsrv.me"],
+      "default_ports": [25565],
+      "note": "Free and paid MC hosting (SIA Baltijas Pakalpojumi / FALIX)"
+    },
+    {
+      "id": "brutalsys",
+      "name": "Brutalsys",
+      "mode": "direct_asn",
+      "asns": ["AS205796"],
+      "cidrs": [],
+      "suffixes": [],
+      "default_ports": [25565],
+      "note": "Included in original mc_scanner_ui.exe direct scan list"
+    },
+    {
+      "id": "godlike",
+      "name": "Godlike.host",
+      "mode": "direct_asn",
+      "asns": ["AS212810"],
+      "cidrs": [],
+      "suffixes": ["godlike.host"],
+      "default_ports": [25565],
+      "note": "GODLIKE DIGITAL SOLUTIONS S.R.L."
+    },
+    {
+      "id": "mc-node",
+      "name": "MC-Node",
+      "mode": "direct_asn",
+      "asns": ["AS211750"],
+      "cidrs": [],
+      "suffixes": [],
+      "default_ports": [25565],
+      "note": "MC-Node game hosting ASN"
+    },
+    {
+      "id": "pebblehost",
+      "name": "PebbleHost",
+      "mode": "direct_asn",
+      "asns": ["AS212027"],
+      "cidrs": [],
+      "suffixes": ["pebblehost.net"],
+      "default_ports": [25565],
+      "note": "PebbleHost Ltd"
+    },
+    {
+      "id": "bisecthosting",
+      "name": "BisectHosting",
+      "mode": "direct_asn",
+      "asns": ["AS401678"],
+      "cidrs": [],
+      "suffixes": ["bisecthosting.com"],
+      "default_ports": [25565],
+      "note": "VentureNode LLC / BISECT-HOSTING"
+    },
+    {
+      "id": "shockbyte",
+      "name": "Shockbyte",
+      "mode": "direct_asn",
+      "asns": ["AS152699"],
+      "cidrs": [],
+      "suffixes": ["shockbyte.com"],
+      "default_ports": [25565],
+      "note": "Shockbyte Pty Ltd"
+    },
+    {
+      "id": "bloom",
+      "name": "Bloom.host",
+      "mode": "direct_asn",
+      "asns": ["AS399244"],
+      "cidrs": [],
+      "suffixes": ["bloom.host"],
+      "default_ports": [25565],
+      "note": "AME Hosting LLC / Bloom Host"
+    },
+    {
+      "id": "sparkedhost",
+      "name": "Sparked Host",
+      "mode": "direct_asn",
+      "asns": ["AS397032", "AS399820"],
+      "cidrs": [],
+      "suffixes": ["sparkedhost.com"],
+      "default_ports": [25565],
+      "note": "SPARKED HOST LLC / Atomic Networks"
+    },
+    {
+      "id": "hosthavoc",
+      "name": "Host Havoc",
+      "mode": "direct_asn",
+      "asns": ["AS393905"],
+      "cidrs": [],
+      "suffixes": ["hosthavoc.com"],
+      "default_ports": [25565],
+      "note": "HOST-HAVOC"
+    },
+    {
+      "id": "playit",
+      "name": "playit.gg",
+      "mode": "direct_asn",
+      "asns": ["AS400519"],
+      "cidrs": [],
+      "suffixes": ["playit.gg", "gl.joinmc.link"],
+      "default_ports": [25565],
+      "note": "Developed Methods LLC tunnel/proxy (many tunnels use hostname or custom port)"
+    },
+    {
+      "id": "legacy-direct",
+      "name": "Legacy mc_scanner CIDR",
+      "mode": "manual_cidr",
+      "asns": [],
+      "cidrs": ["185.206.60.0/24"],
+      "suffixes": [],
+      "default_ports": [25565],
+      "note": "CIDR embedded in original mc_scanner_ui.exe"
+    },
+    {
+      "id": "minehut-upstream",
+      "name": "DataPacket / Datacamp (Minehut upstream)",
+      "mode": "shared_upstream",
+      "asns": ["AS60068"],
+      "cidrs": [],
+      "suffixes": ["minehut.gg"],
+      "default_ports": [25565],
+      "note": "Large shared CDN/transit ASN; excluded from --all unless --include-shared is passed"
+    },
+    {
+      "id": "aternos",
+      "name": "Aternos",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["aternos.me"],
+      "default_ports": [25565],
+      "note": "No standalone ASN; dynamic nodes behind reverse proxy routed by handshake hostname (<name>.aternos.me)"
+    },
+    {
+      "id": "exaroton",
+      "name": "exaroton",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["exaroton.me"],
+      "default_ports": [25565],
+      "note": "Aternos GmbH paid tier; routed by handshake hostname (<name>.exaroton.me)"
+    },
+    {
+      "id": "minehut",
+      "name": "Minehut",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["minehut.gg"],
+      "default_ports": [25565],
+      "note": "Virtual-host proxy (<name>.minehut.gg); upstream network is AS60068 (see minehut-upstream)"
+    },
+    {
+      "id": "minefort",
+      "name": "Minefort",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["minefort.com"],
+      "default_ports": [25565],
+      "note": "No standalone ASN; use --subdomains with SRV/hostname handshake"
+    },
+    {
+      "id": "serverpro",
+      "name": "Server.pro",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["server.pro"],
+      "default_ports": [25565],
+      "note": "Distributed across leased regional datacenters; use --subdomains or custom --cidr"
+    },
+    {
+      "id": "freemcserver",
+      "name": "FreeMCServer",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["freemcserver.net"],
+      "default_ports": [25565],
+      "note": "Leased infrastructure with dynamic high ports; use --subdomains with SRV lookup"
+    },
+    {
+      "id": "ploudos",
+      "name": "PloudOS",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["ploudos.com"],
+      "default_ports": [25565],
+      "note": "Included in original mc_scanner keywords; no standalone ASN"
+    },
+    {
+      "id": "magmanode",
+      "name": "Magmanode",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["magmanode.com"],
+      "default_ports": [25565],
+      "note": "Leased infrastructure; use --subdomains or custom --cidr/--asn"
+    },
+    {
+      "id": "skynode",
+      "name": "Skynode",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["skynode.gg"],
+      "default_ports": [25565],
+      "note": "Leased infrastructure; use --subdomains or custom --cidr/--asn"
+    },
+    {
+      "id": "mcserverhost",
+      "name": "mcserver.host",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["mcserver.host"],
+      "default_ports": [25565],
+      "note": "Leased infrastructure; use --subdomains or custom --cidr/--asn"
+    },
+    {
+      "id": "playhosting",
+      "name": "play.hosting",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["play.hosting"],
+      "default_ports": [25565],
+      "note": "Leased infrastructure; use --subdomains or custom --cidr/--asn"
+    },
+    {
+      "id": "scalacube",
+      "name": "ScalaCube",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["scalacube.net"],
+      "default_ports": [25565],
+      "note": "Leased infrastructure; no standalone ASN"
+    },
+    {
+      "id": "kinetic",
+      "name": "Kinetic Hosting",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["kinetichosting.net"],
+      "default_ports": [25565],
+      "note": "Leased infrastructure; no standalone ASN"
+    },
+    {
+      "id": "enviromc",
+      "name": "EnviroMC",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["enviromc.host"],
+      "default_ports": [25565],
+      "note": "Leased infrastructure; no standalone ASN"
+    },
+    {
+      "id": "nodecraft",
+      "name": "Nodecraft",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["nodecraft.gg"],
+      "default_ports": [25565],
+      "note": "Multi-cloud infrastructure; no standalone ASN"
+    },
+    {
+      "id": "apex",
+      "name": "Apex Hosting",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["apexmc.co"],
+      "default_ports": [25565],
+      "note": "Tier-1 leased datacenters; no standalone ASN"
+    },
+    {
+      "id": "e4mc",
+      "name": "e4mc",
+      "mode": "proxy_hostname",
+      "asns": [],
+      "cidrs": [],
+      "suffixes": ["e4mc.link"],
+      "default_ports": [25565],
+      "note": "Dynamic tunnel relay; requires exact tunnel subdomain"
+    }
+  ]
+}
