@@ -17,7 +17,6 @@ const MAX_ENTITIES_TRACKED: usize = 512;
 
 #[derive(Debug, Clone, Default)]
 pub struct BlockIdMap {
-    pub protocol: i64,
     pub state_to_category: HashMap<i32, BlockCategory>,
 }
 
@@ -50,7 +49,7 @@ impl BlockIdMap {
 
         for path in candidates {
             if let Ok(raw) = fs::read_to_string(&path) {
-                if let Ok(map) = Self::parse_json(&raw, protocol) {
+                if let Ok(map) = Self::parse_json(&raw) {
                     return Some(map);
                 }
             }
@@ -58,7 +57,7 @@ impl BlockIdMap {
         None
     }
 
-    fn parse_json(raw: &str, expected_proto: i64) -> Result<Self, String> {
+    fn parse_json(raw: &str) -> Result<Self, String> {
         let root = parse_json(raw)?;
         let cats = root
             .get("categories")
@@ -94,7 +93,6 @@ impl BlockIdMap {
             }
         }
         Ok(Self {
-            protocol: expected_proto,
             state_to_category: map,
         })
     }
@@ -491,7 +489,7 @@ pub fn run_bot_probe(
             };
             if pkt_id == cids.disconnect {
                 report.status = "disconnected".to_string();
-                report.disconnect_reason = Some(parse_reason_text(&payload));
+                report.disconnect_reason = Some(parse_nbt_or_json_reason(&payload));
                 report.duration_ms = start.elapsed().as_millis() as u64;
                 return report;
             } else if pkt_id == cids.keep_alive_cb {
@@ -570,7 +568,7 @@ pub fn run_bot_probe(
             } else {
                 report.status = "ok".to_string();
             }
-            report.disconnect_reason = Some(parse_reason_text(&payload));
+            report.disconnect_reason = Some(parse_nbt_or_json_reason(&payload));
             break;
         } else if pkt_id == pids.keep_alive_cb {
             let mut resp = Vec::with_capacity(12);
@@ -750,7 +748,8 @@ fn parse_player_info_names(payload: &[u8], out: &mut HashSet<String>) {
             break;
         }
         if let Ok(name) = cur.read_string(32) {
-            let trimmed = name.trim();
+            let clean = strip_mc_codes_bot(&name);
+            let trimmed = clean.trim();
             if !trimmed.is_empty() && out.len() < 128 {
                 out.insert(trimmed.to_string());
             }
@@ -1069,6 +1068,116 @@ fn skip_nbt_payload(cur: &mut Cursor<'_>, tag: u8, depth: usize) -> Result<(), S
             cur.skip((n as usize) * 8)
         }
         _ => Err(format!("unknown NBT tag {tag}")),
+    }
+}
+
+fn strip_mc_codes_bot(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c == '§' {
+            let _ = chars.next();
+            continue;
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn parse_nbt_or_json_reason(payload: &[u8]) -> String {
+    if let Some(&first) = payload.first() {
+        if first == 10 || first == 8 {
+            let mut cur = Cursor::new(&payload[1..]);
+            let mut out = Vec::new();
+            if extract_nbt_strings(&mut cur, first, 0, &mut out).is_ok() && !out.is_empty() {
+                let joined = out.join(" ").trim().to_string();
+                if !joined.is_empty() {
+                    return strip_mc_codes_bot(&joined);
+                }
+            }
+        }
+    }
+    parse_reason_text(payload)
+}
+
+fn extract_nbt_strings(
+    cur: &mut Cursor<'_>,
+    tag: u8,
+    depth: usize,
+    out: &mut Vec<String>,
+) -> Result<(), String> {
+    if depth > 16 || out.len() > 64 {
+        return Ok(());
+    }
+    match tag {
+        0 => Ok(()),
+        1 => cur.skip(1),
+        2 => cur.skip(2),
+        3 | 5 => cur.skip(4),
+        4 | 6 => cur.skip(8),
+        7 => {
+            let n = cur.read_i32()?;
+            if n < 0 || n > 65536 {
+                return Err("nbt byte[]".to_string());
+            }
+            cur.skip(n as usize)
+        }
+        8 => {
+            let n = cur.read_u16()? as usize;
+            let b = cur.read_bytes(n)?;
+            let s = String::from_utf8_lossy(b).trim().to_string();
+            if !s.is_empty() && s != "translate" && s != "text" && s != "extra" && s != "with" {
+                out.push(s);
+            }
+            Ok(())
+        }
+        9 => {
+            let elem_tag = cur.read_u8()?;
+            let n = cur.read_i32()?;
+            if n < 0 || n > 256 {
+                return Err("nbt list".to_string());
+            }
+            for _ in 0..n {
+                extract_nbt_strings(cur, elem_tag, depth + 1, out)?;
+            }
+            Ok(())
+        }
+        10 => {
+            let mut guard = 0usize;
+            loop {
+                guard += 1;
+                if guard > 256 {
+                    return Err("nbt compound".to_string());
+                }
+                let t = cur.read_u8()?;
+                if t == 0 {
+                    return Ok(());
+                }
+                let name_len = cur.read_u16()? as usize;
+                let key_bytes = cur.read_bytes(name_len)?;
+                let key = String::from_utf8_lossy(key_bytes);
+                if matches!(key.as_ref(), "text" | "translate" | "fallback" | "extra" | "with") {
+                    extract_nbt_strings(cur, t, depth + 1, out)?;
+                } else {
+                    skip_nbt_payload(cur, t, depth + 1)?;
+                }
+            }
+        }
+        11 => {
+            let n = cur.read_i32()?;
+            if n < 0 || n > 65536 {
+                return Err("nbt int[]".to_string());
+            }
+            cur.skip((n as usize) * 4)
+        }
+        12 => {
+            let n = cur.read_i32()?;
+            if n < 0 || n > 32768 {
+                return Err("nbt long[]".to_string());
+            }
+            cur.skip((n as usize) * 8)
+        }
+        _ => Err("nbt tag".to_string()),
     }
 }
 
@@ -1407,7 +1516,6 @@ mod tests {
         });
 
         let mut bm = BlockIdMap::default();
-        bm.protocol = 767;
         bm.state_to_category.insert(102, BlockCategory::Lava);
 
         let report = run_bot_probe(
@@ -1460,5 +1568,18 @@ mod tests {
         srv.join().unwrap();
         assert_eq!(report.status, "online_mode");
         assert!(report.auth_required);
+    }
+
+    #[test]
+    fn parses_nbt_disconnect_and_strips_color_codes() {
+        // Rootless TAG_Compound { "text": "§cNot allowed" }
+        let mut nbt = vec![10u8, 8u8, 0, 4];
+        nbt.extend_from_slice(b"text");
+        let msg = "§cNot allowed".as_bytes();
+        nbt.extend_from_slice(&(msg.len() as u16).to_be_bytes());
+        nbt.extend_from_slice(msg);
+        nbt.push(0); // TAG_End
+        assert_eq!(parse_nbt_or_json_reason(&nbt), "Not allowed");
+        assert_eq!(strip_mc_codes_bot("§a§lSteve"), "Steve");
     }
 }
