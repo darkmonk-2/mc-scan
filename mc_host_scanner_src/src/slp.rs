@@ -100,8 +100,9 @@ pub fn ping_slp(
         .map(|arr| {
             arr.iter()
                 .filter_map(|e| e.get("name").and_then(JsonValue::as_str))
-                .map(|s| s.to_string())
-                .take(16)
+                .map(|s| strip_mc_codes(s).replace(['\r', '\n'], " ").trim().to_string())
+                .filter(|s| !s.is_empty())
+                .take(32)
                 .collect()
         })
         .unwrap_or_default();

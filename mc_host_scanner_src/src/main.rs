@@ -40,10 +40,13 @@ struct Args {
     max_players: Option<u64>,
     min_players: u64,
     skip_empty: bool,
+    with_sample: bool,
+    player_filter: Option<String>,
     max_ips_per_asn: usize,
     max_total_ips: usize,
     dry_run: bool,
     output: Option<PathBuf>,
+    csv_output: Option<PathBuf>,
     no_srv: bool,
 }
 
@@ -114,10 +117,13 @@ OPTIONS:
   --max-players <N>            Keep only servers with online <= N
   --min-players <N>            Keep only servers with online >= N [default: 0]
   --skip-empty                 Skip servers with 0 online players
+  --with-sample                Keep only servers exposing player nicknames in SLP
+  --player <NAME>              Filter by player nickname substring (case-insensitive, via SLP)
   --max-ips-per-asn <N>        Cap expanded IPv4 addresses per ASN [default: 2048]
   --max-total-ips <N>          Cap total expanded IPv4 targets across run [default: 10000]
   --dry-run                    Resolve and count targets without pinging
   --output <FILE>              Save matching results as JSON
+  --csv <FILE>                 Save matching results as CSV (includes Players column)
   -h, --help                   Show this help"
     );
 }
@@ -143,10 +149,13 @@ fn parse_args() -> Result<Option<Args>, String> {
         max_players: None,
         min_players: 0,
         skip_empty: false,
+        with_sample: false,
+        player_filter: None,
         max_ips_per_asn: 2048,
         max_total_ips: 10000,
         dry_run: false,
         output: None,
+        csv_output: None,
         no_srv: false,
     };
 
@@ -169,8 +178,11 @@ fn parse_args() -> Result<Option<Args>, String> {
             "--all" => args.all = true,
             "--include-shared" => args.include_shared = true,
             "--skip-empty" => args.skip_empty = true,
+            "--with-sample" => args.with_sample = true,
             "--dry-run" => args.dry_run = true,
             "--no-srv" => args.no_srv = true,
+            "--player" => args.player_filter = Some(next_val(&mut i)?.to_ascii_lowercase()),
+            "--csv" => args.csv_output = Some(PathBuf::from(next_val(&mut i)?)),
             "--catalog" => args.catalog = PathBuf::from(next_val(&mut i)?),
             "--provider" => args.providers.extend(split_csv(&next_val(&mut i)?)),
             "--asn" => args.asns.extend(split_csv(&next_val(&mut i)?)),
@@ -602,6 +614,130 @@ fn import_targets_from_file(
     Ok(())
 }
 
+fn truncate_chars(s: &str, max_chars: usize) -> String {
+    if max_chars == 0 {
+        return String::new();
+    }
+    let count = s.chars().count();
+    if count <= max_chars {
+        return s.to_string();
+    }
+    if max_chars == 1 {
+        return "…".to_string();
+    }
+    let mut out: String = s.chars().take(max_chars - 1).collect();
+    out.push('…');
+    out
+}
+
+fn pad_cell(s: &str, width: usize) -> String {
+    let truncated = truncate_chars(s, width);
+    let len = truncated.chars().count();
+    if len >= width {
+        truncated
+    } else {
+        let mut out = truncated;
+        for _ in 0..(width - len) {
+            out.push(' ');
+        }
+        out
+    }
+}
+
+fn format_players_cell(players: &[String]) -> String {
+    if players.is_empty() {
+        "-".to_string()
+    } else {
+        players.join(", ")
+    }
+}
+
+fn print_results_table(results: &[FoundServer]) {
+    if results.is_empty() {
+        return;
+    }
+    let w_host = 26;
+    let w_prov = 14;
+    let w_on = 7;
+    let w_ping = 6;
+    let w_ver = 14;
+    let w_players = 26;
+    let w_motd = 32;
+
+    let sep = format!(
+        "+-{}-+-{}-+-{}-+-{}-+-{}-+-{}-+-{}-+",
+        "-".repeat(w_host),
+        "-".repeat(w_prov),
+        "-".repeat(w_on),
+        "-".repeat(w_ping),
+        "-".repeat(w_ver),
+        "-".repeat(w_players),
+        "-".repeat(w_motd),
+    );
+
+    println!("\n{sep}");
+    println!(
+        "| {} | {} | {} | {} | {} | {} | {} |",
+        pad_cell("HOST / IP", w_host),
+        pad_cell("PROVIDER", w_prov),
+        pad_cell("ONLINE", w_on),
+        pad_cell("PING", w_ping),
+        pad_cell("VERSION", w_ver),
+        pad_cell("PLAYERS (SLP)", w_players),
+        pad_cell("MOTD", w_motd),
+    );
+    println!("{sep}");
+
+    for r in results {
+        let online_str = format!("{}/{}", r.online, r.max_players);
+        let ping_str = format!("{}ms", r.latency_ms);
+        let players_str = format_players_cell(&r.sample_players);
+        let motd_str = if r.motd.is_empty() { "-" } else { &r.motd };
+        println!(
+            "| {} | {} | {} | {} | {} | {} | {} |",
+            pad_cell(&r.hostname, w_host),
+            pad_cell(&r.provider, w_prov),
+            pad_cell(&online_str, w_on),
+            pad_cell(&ping_str, w_ping),
+            pad_cell(&r.version, w_ver),
+            pad_cell(&players_str, w_players),
+            pad_cell(motd_str, w_motd),
+        );
+    }
+    println!("{sep}\n");
+}
+
+fn csv_escape(s: &str) -> String {
+    if s.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
+    }
+}
+
+fn format_results_csv(results: &[FoundServer]) -> String {
+    let mut out = String::from("hostname,address,provider,source,online,max_players,latency_ms,version,protocol,players,motd\n");
+    for r in results {
+        let players = r.sample_players.join("; ");
+        let row = [
+            csv_escape(&r.hostname),
+            csv_escape(&r.address),
+            csv_escape(&r.provider),
+            csv_escape(&r.source),
+            r.online.to_string(),
+            r.max_players.to_string(),
+            r.latency_ms.to_string(),
+            csv_escape(&r.version),
+            r.protocol.to_string(),
+            csv_escape(&players),
+            csv_escape(&r.motd),
+        ];
+        out.push_str(&row.join(","));
+        out.push('\n');
+    }
+    out
+}
+
 fn format_results_json(results: &[FoundServer]) -> String {
     let mut out = String::from("[\n");
     for (idx, r) in results.iter().enumerate() {
@@ -940,7 +1076,17 @@ fn main() {
                             .max_players
                             .map(|m| slp.online_players <= m)
                             .unwrap_or(true);
-                        if pass_empty && pass_min && pass_max {
+                        let pass_sample = !args.with_sample || !slp.sample_players.is_empty();
+                        let pass_player = args
+                            .player_filter
+                            .as_ref()
+                            .map(|needle| {
+                                slp.sample_players
+                                    .iter()
+                                    .any(|n| n.to_ascii_lowercase().contains(needle))
+                            })
+                            .unwrap_or(true);
+                        if pass_empty && pass_min && pass_max && pass_sample && pass_player {
                             online_hits.fetch_add(1, Ordering::Relaxed);
                             let entry = FoundServer {
                                 address: sa.to_string(),
@@ -957,8 +1103,9 @@ fn main() {
                                 latency_ms: slp.latency_ms,
                                 sample_players: slp.sample_players.clone(),
                             };
+                            let players_preview = format_players_cell(&entry.sample_players);
                             println!(
-                                "[HIT] {} ({}) [{}] {}/{} | {} | {}ms | {}",
+                                "[HIT] {} ({}) [{}] {}/{} | {} | {}ms | players: {} | {}",
                                 entry.hostname,
                                 entry.address,
                                 entry.provider,
@@ -966,6 +1113,7 @@ fn main() {
                                 entry.max_players,
                                 entry.version,
                                 entry.latency_ms,
+                                players_preview,
                                 entry.motd
                             );
                             if let Ok(mut r) = results.lock() {
@@ -994,6 +1142,8 @@ fn main() {
             .then_with(|| a.address.cmp(&b.address))
     });
 
+    print_results_table(&final_results);
+
     println!(
         "[done] scanned {total} target(s), found {} matching server(s).",
         final_results.len()
@@ -1006,5 +1156,31 @@ fn main() {
             std::process::exit(1);
         });
         println!("[saved] {}", out_path.display());
+    }
+
+    if let Some(csv_path) = &args.csv_output {
+        let csv_out = format_results_csv(&final_results);
+        fs::write(csv_path, csv_out).unwrap_or_else(|e| {
+            eprintln!("error: failed to write '{}': {e}", csv_path.display());
+            std::process::exit(1);
+        });
+        println!("[saved] {}", csv_path.display());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn truncates_and_pads_utf8_safely() {
+        assert_eq!(truncate_chars("Привет мир", 6), "Приве…");
+        assert_eq!(pad_cell("Кир", 5).chars().count(), 5);
+    }
+
+    #[test]
+    fn escapes_csv_fields() {
+        assert_eq!(csv_escape("plain"), "plain");
+        assert_eq!(csv_escape("a, \"b\""), "\"a, \"\"b\"\"\"");
     }
 }
