@@ -1,8 +1,11 @@
 [package]
 name = "mc_host_scanner"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Minecraft hosting ASN/CIDR/hostname scanner with SLP ping and SRV lookup"
+description = "Minecraft hosting ASN/CIDR/hostname scanner with SLP ping, SRV lookup, Play-state recon bot pool, and local Web UI"
+
+[dependencies]
+miniz_oxide = "=0.8.9"
 
 [profile.release]
 opt-level = 3

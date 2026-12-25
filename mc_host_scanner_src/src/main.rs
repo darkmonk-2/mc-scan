@@ -1,11 +1,16 @@
+mod bot;
 mod config;
 mod dns;
+mod hardware;
 mod json;
 mod ripe;
 mod slp;
+mod web_ui;
 
+use bot::{run_bot_probe, BlockIdMap, BotReport};
 use config::{load_catalog, HostingProvider, ProviderMode};
 use dns::{resolve_host_addrs, resolve_mc_srv};
+use hardware::detect_hardware;
 use json::{json_escape, json_opt_str, parse_json, JsonValue};
 use ripe::{expand_ipv4_cidr, fetch_ripe_announced_prefixes, normalize_asn};
 use slp::ping_slp;
@@ -48,34 +53,43 @@ struct Args {
     output: Option<PathBuf>,
     csv_output: Option<PathBuf>,
     no_srv: bool,
+    ui: bool,
+    ui_port: u16,
+    open_browser: bool,
+    show_hw: bool,
+    bandwidth_mbps: u64,
+    bot_check: bool,
+    bot_workers: Option<usize>,
+    bot_seconds: u64,
 }
 
 #[derive(Debug, Clone)]
-struct ScanTarget {
-    provider: String,
-    source: String,
-    display_host: String,
-    handshake_host: String,
-    handshake_port: u16,
-    connect_addr: Option<SocketAddr>,
-    use_srv: bool,
+pub struct ScanTarget {
+    pub provider: String,
+    pub source: String,
+    pub display_host: String,
+    pub handshake_host: String,
+    pub handshake_port: u16,
+    pub connect_addr: Option<SocketAddr>,
+    pub use_srv: bool,
 }
 
 #[derive(Debug, Clone)]
-struct FoundServer {
-    address: String,
-    ip: String,
-    port: u16,
-    hostname: String,
-    provider: String,
-    source: String,
-    online: u64,
-    max_players: u64,
-    version: String,
-    protocol: i64,
-    motd: String,
-    latency_ms: u64,
-    sample_players: Vec<String>,
+pub struct FoundServer {
+    pub address: String,
+    pub ip: String,
+    pub port: u16,
+    pub hostname: String,
+    pub provider: String,
+    pub source: String,
+    pub online: u64,
+    pub max_players: u64,
+    pub version: String,
+    pub protocol: i64,
+    pub motd: String,
+    pub latency_ms: u64,
+    pub sample_players: Vec<String>,
+    pub bot: Option<BotReport>,
 }
 
 fn default_catalog_path() -> PathBuf {
@@ -123,7 +137,15 @@ OPTIONS:
   --max-total-ips <N>          Cap total expanded IPv4 targets across run [default: 10000]
   --dry-run                    Resolve and count targets without pinging
   --output <FILE>              Save matching results as JSON
-  --csv <FILE>                 Save matching results as CSV (includes Players column)
+  --csv <FILE>                 Save matching results as CSV (includes Players & Bot columns)
+  --ui                         Start modern local Web UI on http://127.0.0.1:8787
+  --ui-port <PORT>             Port for --ui server [default: 8787]
+  --open                       Automatically open browser when starting --ui
+  --hw                         Show detected CPU/RAM/network tuning & max bot count
+  --bandwidth <MBPS>           Internet speed for bot concurrency tuning [default: 500]
+  --bot-check                  Run headless Play-state bot pool after scanning
+  --bot-workers <N>            Concurrent bot workers (default: auto from hardware)
+  --bot-seconds <SEC>          Seconds per server for bot recon [default: 5]
   -h, --help                   Show this help"
     );
 }
@@ -157,6 +179,14 @@ fn parse_args() -> Result<Option<Args>, String> {
         output: None,
         csv_output: None,
         no_srv: false,
+        ui: false,
+        ui_port: 8787,
+        open_browser: false,
+        show_hw: false,
+        bandwidth_mbps: 500,
+        bot_check: false,
+        bot_workers: None,
+        bot_seconds: 5,
     };
 
     let raw: Vec<String> = env::args().skip(1).collect();
@@ -181,6 +211,32 @@ fn parse_args() -> Result<Option<Args>, String> {
             "--with-sample" => args.with_sample = true,
             "--dry-run" => args.dry_run = true,
             "--no-srv" => args.no_srv = true,
+            "--ui" => args.ui = true,
+            "--open" => args.open_browser = true,
+            "--hw" => args.show_hw = true,
+            "--bot-check" => args.bot_check = true,
+            "--ui-port" => {
+                args.ui_port = next_val(&mut i)?
+                    .parse()
+                    .map_err(|_| "invalid --ui-port value")?;
+            }
+            "--bandwidth" => {
+                args.bandwidth_mbps = next_val(&mut i)?
+                    .parse()
+                    .map_err(|_| "invalid --bandwidth value")?;
+            }
+            "--bot-workers" => {
+                let n: usize = next_val(&mut i)?
+                    .parse()
+                    .map_err(|_| "invalid --bot-workers value")?;
+                args.bot_workers = Some(n.clamp(1, 512));
+            }
+            "--bot-seconds" => {
+                let s: u64 = next_val(&mut i)?
+                    .parse()
+                    .map_err(|_| "invalid --bot-seconds value")?;
+                args.bot_seconds = s.clamp(2, 20);
+            }
             "--player" => args.player_filter = Some(next_val(&mut i)?.to_ascii_lowercase()),
             "--csv" => args.csv_output = Some(PathBuf::from(next_val(&mut i)?)),
             "--catalog" => args.catalog = PathBuf::from(next_val(&mut i)?),
@@ -246,7 +302,7 @@ fn split_csv(s: &str) -> Vec<String> {
         .collect()
 }
 
-fn parse_ports(spec: &str) -> Result<Vec<u16>, String> {
+pub fn parse_ports(spec: &str) -> Result<Vec<u16>, String> {
     let mut ports = Vec::new();
     for part in spec.split(',') {
         let p = part.trim();
@@ -354,7 +410,7 @@ fn print_providers(providers: &[HostingProvider]) {
     }
 }
 
-fn push_ip_targets(
+pub fn push_ip_targets(
     targets: &mut Vec<ScanTarget>,
     seen: &mut HashSet<String>,
     ips: Vec<Ipv4Addr>,
@@ -492,7 +548,7 @@ fn push_cidr_targets(
     }
 }
 
-fn push_hostname_target(
+pub fn push_hostname_target(
     raw: &str,
     provider: &str,
     source: &str,
@@ -715,10 +771,36 @@ fn csv_escape(s: &str) -> String {
     }
 }
 
-fn format_results_csv(results: &[FoundServer]) -> String {
-    let mut out = String::from("hostname,address,provider,source,online,max_players,latency_ms,version,protocol,players,motd\n");
+pub fn format_results_csv(results: &[FoundServer]) -> String {
+    let mut out = String::from("hostname,address,provider,source,online,max_players,latency_ms,version,protocol,players_slp,bot_status,bot_players,auth_required,has_life,entities_total,block_entities,player_blocks_near_spawn,grief_score,grief_verdict,grief_signals,motd\n");
     for r in results {
         let players = r.sample_players.join("; ");
+        let (bstat, bpl, bauth, blife, bent, bbe, bpblk, bscore, bverd, bsig) = match &r.bot {
+            Some(b) => (
+                b.status.as_str(),
+                b.bot_players.join("; "),
+                b.auth_required.to_string(),
+                b.has_life.to_string(),
+                b.entities_total.to_string(),
+                b.block_entities_count.to_string(),
+                b.player_blocks_near_spawn.to_string(),
+                b.grief_score.to_string(),
+                b.grief_verdict.as_str(),
+                b.grief_signals.join("; "),
+            ),
+            None => (
+                "",
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                "",
+                String::new(),
+            ),
+        };
         let row = [
             csv_escape(&r.hostname),
             csv_escape(&r.address),
@@ -730,6 +812,16 @@ fn format_results_csv(results: &[FoundServer]) -> String {
             csv_escape(&r.version),
             r.protocol.to_string(),
             csv_escape(&players),
+            csv_escape(bstat),
+            csv_escape(&bpl),
+            bauth,
+            blife,
+            bent,
+            bbe,
+            bpblk,
+            bscore,
+            csv_escape(bverd),
+            csv_escape(&bsig),
             csv_escape(&r.motd),
         ];
         out.push_str(&row.join(","));
@@ -738,12 +830,16 @@ fn format_results_csv(results: &[FoundServer]) -> String {
     out
 }
 
-fn format_results_json(results: &[FoundServer]) -> String {
+pub fn format_results_json(results: &[FoundServer]) -> String {
     let mut out = String::from("[\n");
     for (idx, r) in results.iter().enumerate() {
         let samples: Vec<String> = r.sample_players.iter().map(|s| json_escape(s)).collect();
+        let bot_json = match &r.bot {
+            Some(b) => b.to_json(),
+            None => "null".to_string(),
+        };
         out.push_str(&format!(
-            "  {{\"address\":{},\"ip\":{},\"port\":{},\"hostname\":{},\"provider\":{},\"source\":{},\"online\":{},\"max_players\":{},\"version\":{},\"protocol\":{},\"motd\":{},\"latency_ms\":{},\"sample_players\":[{}]}}",
+            "  {{\"address\":{},\"ip\":{},\"port\":{},\"hostname\":{},\"provider\":{},\"source\":{},\"online\":{},\"max_players\":{},\"version\":{},\"protocol\":{},\"motd\":{},\"latency_ms\":{},\"sample_players\":[{}],\"bot\":{}}}",
             json_escape(&r.address),
             json_escape(&r.ip),
             r.port,
@@ -756,7 +852,8 @@ fn format_results_json(results: &[FoundServer]) -> String {
             r.protocol,
             json_opt_str(if r.motd.is_empty() { None } else { Some(&r.motd) }),
             r.latency_ms,
-            samples.join(",")
+            samples.join(","),
+            bot_json
         ));
         if idx + 1 < results.len() {
             out.push(',');
@@ -781,6 +878,30 @@ fn main() {
         eprintln!("error: {e}");
         std::process::exit(1);
     });
+
+    if args.show_hw {
+        let hw = detect_hardware(args.bandwidth_mbps);
+        println!("CPU threads:              {}", hw.cpu_threads);
+        println!("RAM (available / total):  {:.2} GB / {:.2} GB", hw.avail_ram_gb, hw.total_ram_gb);
+        println!("Link bandwidth target:    {} Mbps", hw.bandwidth_mbps);
+        println!("Recommended ping workers: {}", hw.recommended_ping_workers);
+        println!("Recommended bots:         {}", hw.recommended_bots);
+        println!("Maximum bots (tuned cap): {}", hw.max_bots);
+        println!(
+            "Prism Launcher detected:  {} {}",
+            hw.prism_detected,
+            hw.prism_path.as_deref().unwrap_or("")
+        );
+        return;
+    }
+
+    if args.ui {
+        if let Err(e) = web_ui::serve_ui(args.ui_port, args.open_browser, catalog, args.bandwidth_mbps) {
+            eprintln!("error: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
 
     if args.list {
         println!("Loaded {} providers from {}", catalog.len(), args.catalog.display());
@@ -1102,6 +1223,7 @@ fn main() {
                                 motd: slp.motd.clone(),
                                 latency_ms: slp.latency_ms,
                                 sample_players: slp.sample_players.clone(),
+                                bot: None,
                             };
                             let players_preview = format_players_cell(&entry.sample_players);
                             println!(
@@ -1135,6 +1257,75 @@ fn main() {
     });
 
     let mut final_results = results.into_inner().unwrap_or_default();
+    if args.bot_check && !final_results.is_empty() {
+        let hw = detect_hardware(args.bandwidth_mbps);
+        let bworkers = args
+            .bot_workers
+            .unwrap_or(hw.recommended_bots)
+            .min(hw.max_bots.max(1))
+            .min(final_results.len());
+        println!(
+            "[bot] Running {} concurrent headless bot(s) on {} server(s) ({}s each; hw max={})...",
+            bworkers,
+            final_results.len(),
+            args.bot_seconds,
+            hw.max_bots
+        );
+        let total_b = final_results.len();
+        let idx_queue = Mutex::new((0..total_b).collect::<VecDeque<usize>>());
+        let reports: Mutex<Vec<(usize, BotReport)>> = Mutex::new(Vec::new());
+        let bdone = AtomicUsize::new(0);
+        let snap = final_results.clone();
+        let idx_queue_ref = &idx_queue;
+        let reports_ref = &reports;
+        let bdone_ref = &bdone;
+        let snap_ref = &snap;
+        let bot_secs = args.bot_seconds;
+        thread::scope(|s| {
+            for wid in 0..bworkers {
+                s.spawn(move || {
+                    let bot_name = format!("Recon{:03}", wid % 999);
+                    loop {
+                        let idx = {
+                            let Ok(mut q) = idx_queue_ref.lock() else { break };
+                            match q.pop_front() {
+                                Some(i) => i,
+                                None => break,
+                            }
+                        };
+                        let entry = &snap_ref[idx];
+                        if let Ok(sa) = entry.address.parse::<SocketAddr>() {
+                            let hs_host = entry.hostname.split(':').next().unwrap_or(&entry.ip);
+                            let bm = BlockIdMap::load_for_protocol(entry.protocol, None);
+                            let rep = run_bot_probe(
+                                sa,
+                                hs_host,
+                                entry.port,
+                                entry.protocol,
+                                &bot_name,
+                                Duration::from_secs(4),
+                                Duration::from_secs(bot_secs),
+                                bm.as_ref(),
+                            );
+                            if let Ok(mut rm) = reports_ref.lock() {
+                                rm.push((idx, rep));
+                            }
+                        }
+                        let cur = bdone_ref.fetch_add(1, Ordering::Relaxed) + 1;
+                        if cur % 10 == 0 || cur == total_b {
+                            eprintln!("[bot-progress] {cur}/{total_b}");
+                        }
+                    }
+                });
+            }
+        });
+        if let Ok(rm) = reports.into_inner() {
+            for (idx, rep) in rm {
+                final_results[idx].bot = Some(rep);
+            }
+        }
+    }
+
     final_results.sort_by(|a, b| {
         a.provider
             .cmp(&b.provider)
