@@ -367,6 +367,34 @@ fn handle_client(mut stream: TcpStream, state: SharedState) -> Result<(), String
             let out = read_prism_bot_results();
             send_response(&mut stream, 200, "application/json; charset=utf-8", out.as_bytes())
         }
+        ("POST", "/api/modpack/resolve") => {
+            let Ok(req) = parse_json(&body_str) else {
+                return send_response(&mut stream, 400, "application/json; charset=utf-8", br#"{"error":"invalid json"}"#);
+            };
+            let query = req.get("query").and_then(JsonValue::as_str).unwrap_or("");
+            let mc_ver = req.get("mc_version").and_then(JsonValue::as_str);
+            let host = req.get("host").and_then(JsonValue::as_str);
+            match crate::modpack::resolve_modpack(query, mc_ver, host) {
+                Ok(prof) => {
+                    state.log(format!(
+                        "[modpack] {} ({}) -> '{}' [{}], {} модов (loader={})",
+                        host.unwrap_or("-"),
+                        query,
+                        prof.title,
+                        prof.source,
+                        prof.mod_ids.len(),
+                        prof.loader
+                    ));
+                    let json = prof.to_json();
+                    send_response(&mut stream, 200, "application/json; charset=utf-8", json.as_bytes())
+                }
+                Err(e) => {
+                    state.log(format!("[modpack] Не найдено '{}': {e}", query));
+                    let msg = format!("{{\"error\":{}}}", json_escape(&e));
+                    send_response(&mut stream, 404, "application/json; charset=utf-8", msg.as_bytes())
+                }
+            }
+        }
         _ => send_response(&mut stream, 404, "text/plain; charset=utf-8", b"not found"),
     }
 }
@@ -974,6 +1002,12 @@ const INDEX_HTML: &str = r##"<!DOCTYPE html>
       <label class="field">Словарь субдоменов (для Aternos, exaroton, Minehut…)
         <textarea id="wordlist" placeholder="myserver&#10;survival2025&#10;smp"></textarea>
       </label>
+      <label class="field">Поиск сборки на Modrinth / CurseForge (для подмены)
+        <div style="display:flex;gap:6px;margin-top:4px;">
+          <input id="packQuery" type="text" placeholder="All The Horror Mods" style="margin-top:0;">
+          <button class="btn-ghost btn-xs" onclick="resolvePackManual()">Найти</button>
+        </div>
+      </label>
 
       <div class="section-title">Фильтры и сеть</div>
       <div class="row2">
@@ -1180,6 +1214,21 @@ async function queuePrism() {
   if (data.queued !== undefined) poll();
 }
 
+async function resolvePack(host, query, version) {
+  await fetch('/api/modpack/resolve', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({host, query, mc_version: version || ''})
+  });
+  poll();
+}
+
+async function resolvePackManual() {
+  const q = document.getElementById('packQuery').value.trim();
+  if (!q) return;
+  await resolvePack('default', q, '');
+}
+
 async function poll() {
   const res = await fetch('/api/status');
   const st = await res.json();
@@ -1313,6 +1362,12 @@ function renderTable() {
     joinBtn.textContent = 'Войти';
     joinBtn.title = 'Переключить ViaFabricPlus на нужный protocol и войти в Prism 26.2 Fabric';
     joinBtn.onclick = () => joinInPrism(r.hostname || r.address, r.protocol || 0);
+    const packBtn = document.createElement('button');
+    packBtn.className = 'btn-ghost btn-xs';
+    packBtn.textContent = 'Сборка';
+    packBtn.title = 'Найти сборку по MOTD на Modrinth/CurseForge и сохранить профиль подмены модов';
+    packBtn.onclick = () => resolvePack(r.hostname || r.address, r.motd || '', r.version || '');
+    actWrap.appendChild(packBtn);
     actWrap.appendChild(actBtn);
     actWrap.appendChild(joinBtn);
     addCell(actWrap);

@@ -3,6 +3,7 @@ mod config;
 mod dns;
 mod hardware;
 mod json;
+mod modpack;
 mod ripe;
 mod slp;
 mod web_ui;
@@ -61,6 +62,9 @@ struct Args {
     bot_check: bool,
     bot_workers: Option<usize>,
     bot_seconds: u64,
+    resolve_modpack: Option<String>,
+    mc_version_hint: Option<String>,
+    save_host: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -146,6 +150,9 @@ OPTIONS:
   --bot-check                  Run headless Play-state bot pool after scanning
   --bot-workers <N>            Concurrent bot workers (default: auto from hardware)
   --bot-seconds <SEC>          Seconds per server for bot recon [default: 5]
+  --resolve-modpack <NAME>     Search Modrinth (and CurseForge w/ key) and save spoof profile
+  --mc-version <VER>           Optional MC version hint for --resolve-modpack (e.g. 1.20.1)
+  --save-host <HOST>           Save resolved modpack profile for host in Prism mod-spoofer
   -h, --help                   Show this help"
     );
 }
@@ -187,6 +194,9 @@ fn parse_args() -> Result<Option<Args>, String> {
         bot_check: false,
         bot_workers: None,
         bot_seconds: 5,
+        resolve_modpack: None,
+        mc_version_hint: None,
+        save_host: None,
     };
 
     let raw: Vec<String> = env::args().skip(1).collect();
@@ -237,6 +247,9 @@ fn parse_args() -> Result<Option<Args>, String> {
                     .map_err(|_| "invalid --bot-seconds value")?;
                 args.bot_seconds = s.clamp(2, 20);
             }
+            "--resolve-modpack" => args.resolve_modpack = Some(next_val(&mut i)?),
+            "--mc-version" => args.mc_version_hint = Some(next_val(&mut i)?),
+            "--save-host" => args.save_host = Some(next_val(&mut i)?),
             "--player" => args.player_filter = Some(next_val(&mut i)?.to_ascii_lowercase()),
             "--csv" => args.csv_output = Some(PathBuf::from(next_val(&mut i)?)),
             "--catalog" => args.catalog = PathBuf::from(next_val(&mut i)?),
@@ -893,6 +906,23 @@ fn main() {
             hw.prism_path.as_deref().unwrap_or("")
         );
         return;
+    }
+
+    if let Some(pack_query) = &args.resolve_modpack {
+        match modpack::resolve_modpack(
+            pack_query,
+            args.mc_version_hint.as_deref(),
+            args.save_host.as_deref(),
+        ) {
+            Ok(profile) => {
+                println!("{}", profile.to_json());
+                return;
+            }
+            Err(e) => {
+                eprintln!("error: {e}");
+                std::process::exit(1);
+            }
+        }
     }
 
     if args.ui {
