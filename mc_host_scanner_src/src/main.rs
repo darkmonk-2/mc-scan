@@ -6,6 +6,7 @@ mod json;
 mod modpack;
 mod ripe;
 mod slp;
+mod spoof;
 mod web_ui;
 
 use bot::{run_bot_probe, BlockIdMap, BotReport};

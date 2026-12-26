@@ -127,6 +127,9 @@ pub struct BotReport {
     pub grief_score: u8,
     pub grief_verdict: String, // "clean" | "suspicious" | "likely_griefed" | "void" | "unknown"
     pub grief_signals: Vec<String>,
+    pub loader_detected: String,
+    pub spoofed_mods: usize,
+    pub spoofed_channels: usize,
     pub duration_ms: u64,
 }
 
@@ -160,6 +163,9 @@ impl BotReport {
             grief_score: 0,
             grief_verdict: "unknown".to_string(),
             grief_signals: Vec::new(),
+            loader_detected: "unknown".to_string(),
+            spoofed_mods: 0,
+            spoofed_channels: 0,
             duration_ms: 0,
         }
     }
@@ -173,7 +179,7 @@ impl BotReport {
             None => "null".to_string(),
         };
         format!(
-            "{{\"status\":{},\"auth_required\":{},\"disconnect_reason\":{},\"bot_players\":[{}],\"spawn_pos\":{},\"chunks_scanned\":{},\"non_air_blocks\":{},\"block_entities_count\":{},\"block_entity_types\":[{}],\"entities_total\":{},\"entities_near_spawn\":{},\"has_life\":{},\"player_blocks_near_spawn\":{},\"lava_blocks\":{},\"water_blocks\":{},\"fire_blocks\":{},\"tnt_blocks\":{},\"obsidian_blocks\":{},\"cobble_blocks\":{},\"built_blocks\":{},\"block_map_loaded\":{},\"sky_anomaly_sections\":{},\"high_entropy_sections\":{},\"max_section_palette\":{},\"grief_score\":{},\"grief_verdict\":{},\"grief_signals\":[{}],\"duration_ms\":{}}}",
+            "{{\"status\":{},\"auth_required\":{},\"disconnect_reason\":{},\"bot_players\":[{}],\"spawn_pos\":{},\"chunks_scanned\":{},\"non_air_blocks\":{},\"block_entities_count\":{},\"block_entity_types\":[{}],\"entities_total\":{},\"entities_near_spawn\":{},\"has_life\":{},\"player_blocks_near_spawn\":{},\"lava_blocks\":{},\"water_blocks\":{},\"fire_blocks\":{},\"tnt_blocks\":{},\"obsidian_blocks\":{},\"cobble_blocks\":{},\"built_blocks\":{},\"block_map_loaded\":{},\"sky_anomaly_sections\":{},\"high_entropy_sections\":{},\"max_section_palette\":{},\"grief_score\":{},\"grief_verdict\":{},\"grief_signals\":[{}],\"loader_detected\":{},\"spoofed_mods\":{},\"spoofed_channels\":{},\"duration_ms\":{}}}",
             json_escape(&self.status),
             self.auth_required,
             json_opt_str(self.disconnect_reason.as_deref()),
@@ -201,6 +207,9 @@ impl BotReport {
             self.grief_score,
             json_escape(&self.grief_verdict),
             signals.join(","),
+            json_escape(&self.loader_detected),
+            self.spoofed_mods,
+            self.spoofed_channels,
             self.duration_ms
         )
     }
@@ -323,15 +332,86 @@ pub fn run_bot_probe(
     observe_duration: Duration,
     block_map: Option<&BlockIdMap>,
 ) -> BotReport {
-    let start = Instant::now();
-    let mut report = BotReport::empty("connect_error");
-    report.block_map_loaded = block_map.is_some();
+    run_bot_probe_with_spoof(
+        addr,
+        handshake_host,
+        handshake_port,
+        protocol,
+        bot_username,
+        connect_timeout,
+        observe_duration,
+        block_map,
+        false,
+    )
+}
 
+pub fn run_bot_probe_with_spoof(
+    addr: SocketAddr,
+    handshake_host: &str,
+    handshake_port: u16,
+    protocol: i64,
+    bot_username: &str,
+    connect_timeout: Duration,
+    observe_duration: Duration,
+    block_map: Option<&BlockIdMap>,
+    spoof_enabled: bool,
+) -> BotReport {
     let proto = if (47..=900).contains(&protocol) {
         protocol
     } else {
         767
     };
+    let marker = if spoof_enabled {
+        crate::spoof::LoaderMarker::for_protocol(proto)
+    } else {
+        crate::spoof::LoaderMarker::None
+    };
+    let mut spoof_state = crate::spoof::SpoofState::new(marker);
+    let max_attempts = if spoof_enabled { 4 } else { 1 };
+    let mut last_report = BotReport::empty("connect_error");
+
+    for _attempt in 0..max_attempts {
+        spoof_state.neoforge_retry_needed = false;
+        let rep = run_bot_probe_once(
+            addr,
+            handshake_host,
+            handshake_port,
+            proto,
+            bot_username,
+            connect_timeout,
+            observe_duration,
+            block_map,
+            spoof_enabled,
+            marker,
+            &mut spoof_state,
+        );
+        last_report = rep;
+        if last_report.status == "ok" || !spoof_state.neoforge_retry_needed {
+            break;
+        }
+    }
+    last_report.loader_detected = spoof_state.loader_detected;
+    last_report.spoofed_mods = spoof_state.spoofed_mods;
+    last_report.spoofed_channels = spoof_state.spoofed_channels;
+    last_report
+}
+
+fn run_bot_probe_once(
+    addr: SocketAddr,
+    handshake_host: &str,
+    handshake_port: u16,
+    proto: i64,
+    bot_username: &str,
+    connect_timeout: Duration,
+    observe_duration: Duration,
+    block_map: Option<&BlockIdMap>,
+    spoof_enabled: bool,
+    marker: crate::spoof::LoaderMarker,
+    spoof_state: &mut crate::spoof::SpoofState,
+) -> BotReport {
+    let start = Instant::now();
+    let mut report = BotReport::empty("connect_error");
+    report.block_map_loaded = block_map.is_some();
 
     let mut stream = match TcpStream::connect_timeout(&addr, connect_timeout) {
         Ok(s) => s,
@@ -348,10 +428,15 @@ pub fn run_bot_probe(
     let mut compression: i32 = -1;
 
     // 1. Handshake (state = 2 [Login])
-    let mut hs = Vec::with_capacity(handshake_host.len() + 16);
+    let effective_host = if spoof_enabled && !handshake_host.contains('\0') {
+        format!("{}{}", handshake_host, marker.suffix())
+    } else {
+        handshake_host.to_string()
+    };
+    let mut hs = Vec::with_capacity(effective_host.len() + 16);
     write_varint(&mut hs, 0x00);
     write_varint(&mut hs, proto as i32);
-    let hb = handshake_host.as_bytes();
+    let hb = effective_host.as_bytes();
     if hb.len() > 255 {
         report.disconnect_reason = Some("handshake host > 255 bytes".to_string());
         report.duration_ms = start.elapsed().as_millis() as u64;
@@ -449,13 +534,27 @@ pub fn run_bot_probe(
                 break;
             }
             0x04 => {
-                // Login Plugin Request -> reply not understood
+                // Login Plugin Request
                 let mut cur = Cursor::new(&payload);
                 if let Ok(msg_id) = cur.read_varint() {
                     let mut resp = Vec::new();
                     write_varint(&mut resp, 0x02);
                     write_varint(&mut resp, msg_id);
-                    resp.push(0); // understood = false
+                    if spoof_enabled {
+                        if let Ok(channel) = cur.read_string(256) {
+                            let rest = &payload[cur.pos..];
+                            if let Some(reply_bytes) = crate::spoof::handle_login_plugin_query(&channel, rest, spoof_state) {
+                                resp.push(1); // understood = true
+                                resp.extend_from_slice(&reply_bytes);
+                            } else {
+                                resp.push(0); // understood = false
+                            }
+                        } else {
+                            resp.push(0);
+                        }
+                    } else {
+                        resp.push(0); // understood = false
+                    }
                     let _ = write_packet(&mut stream, &resp, compression);
                 }
             }
@@ -492,6 +591,19 @@ pub fn run_bot_probe(
                 report.disconnect_reason = Some(parse_nbt_or_json_reason(&payload));
                 report.duration_ms = start.elapsed().as_millis() as u64;
                 return report;
+            } else if pkt_id == 0x01 && spoof_enabled {
+                // Clientbound CustomPayload in Configuration (0x01 across 1.20.2-1.21.11)
+                let mut cur = Cursor::new(&payload);
+                if let Ok(channel) = cur.read_string(256) {
+                    let rest = &payload[cur.pos..];
+                    for (reply_ch, reply_bytes) in crate::spoof::handle_config_custom_payload(&channel, rest, spoof_state) {
+                        let mut out = Vec::with_capacity(reply_ch.len() + reply_bytes.len() + 8);
+                        write_varint(&mut out, 0x02); // Serverbound CustomPayload in Configuration
+                        write_string(&mut out, &reply_ch);
+                        out.extend_from_slice(&reply_bytes);
+                        let _ = write_packet(&mut stream, &out, compression);
+                    }
+                }
             } else if pkt_id == cids.keep_alive_cb {
                 let mut resp = Vec::with_capacity(12);
                 write_varint(&mut resp, cids.keep_alive_sb);

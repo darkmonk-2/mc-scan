@@ -2,7 +2,16 @@
 name = "mc_host_scanner"
 version = "0.2.0"
 edition = "2021"
+default-run = "mc_host_scanner"
 description = "Minecraft hosting ASN/CIDR/hostname scanner with SLP ping, SRV lookup, Play-state recon bot pool, and local Web UI"
+
+[[bin]]
+name = "mc_host_scanner"
+path = "src/main.rs"
+
+[[bin]]
+name = "mc_bot_client"
+path = "src/bin/mc_bot_client.rs"
 
 [dependencies]
 miniz_oxide = "=0.8.9"
