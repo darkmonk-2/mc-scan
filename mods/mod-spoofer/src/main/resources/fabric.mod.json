@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "mod-spoofer",
+  "version": "2.5.1",
+  "name": "Mod Spoofer, Modpack Lookup & In-Game Recon Bot",
+  "description": "Looks up modpack mod lists from Modrinth/CurseForge, spoofs Forge FML2/FML3 & Fabric mod lists, hides client mods & brand, auto-switches ViaFabricPlus per server, and runs a background in-game recon bot queue.",
+  "authors": ["rei"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.rei.modspoofer.ModSpooferClient"
+    ]
+  },
+  "mixins": [
+    "mod-spoofer.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": ">=26.2",
+    "java": ">=21"
+  }
+}
